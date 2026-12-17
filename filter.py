@@ -79,7 +79,7 @@ def apply_field(image, coef, c, s):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-SHRINK = 0.82  # keep ~90% of colour differences (the challenge needs 85%)
+SHRINK = 0.78  # keep ~87% of colour differences (the challenge needs 85%)
 PIVOT = np.array([60.0, 0.0, 0.0], np.float32)
 
 
@@ -96,4 +96,37 @@ def correct(image, info):
     flags = find_flags(image, info)
     coef, c, s = plastic_field(image, info)
     out = apply_field(image, coef, c, s)
+    out = tone_fix(out, info, coef)
     return shrink_lab(out), flags
+
+
+_tone = [onnxruntime.InferenceSession(os.path.join(HERE, f"tone{k}.onnx"), _opts, providers=["CPUExecutionProvider"])
+         for k in range(6)]
+LREF = np.log(np.array([226.0, 222.0, 216.0]) / 255.0)
+
+
+def light_context(img, info, coef):
+    """Describes the light after the plastic correction: plate brightness percentiles, plastic colour, the fitted field."""
+    ws = np.array(list(info["wells"].values()))
+    x0, y0 = ws.min(0) - 60
+    x1, y1 = ws.max(0) + 60
+    reg = img[max(0, y0):y1:4, max(0, x0):x1:4].reshape(-1, 3).astype(np.float32)
+    q = np.percentile(reg, [2, 10, 25, 50, 75, 90], axis=0)
+    pts = plastic_points(info["wells"]).astype(int)
+    pv = np.median([np.median(img[y - 3:y + 4, x - 3:x + 4].reshape(-1, 3), 0) for x, y in pts], 0)
+    return np.r_[np.log(np.maximum(q, 1) / 255.0).ravel(), np.log(np.maximum(pv, 1) / 255.0), coef.ravel()]
+
+
+def tone_fix(img, info, coef):
+    """Per-channel gain and contrast (gamma about the plastic colour), predicted by a ridge model from the light context."""
+    f = light_context(img, info, coef)
+    x32 = f.astype(np.float32)[None]
+    ab = np.array([m.run(None, {m.get_inputs()[0].name: x32})[0].ravel()[0] for m in _tone])
+    lref = np.log(np.array(info["plastic"], float) / 255.0)
+    x = np.log(np.maximum(np.arange(256), 1) / 255.0)
+    out = np.empty_like(img)
+    for k in range(3):
+        b = np.clip(ab[3 + k], 0.6, 1.6)
+        lut = np.clip(255 * np.exp(lref[k] + ab[k] + b * (x - lref[k])) + 0.5, 0, 255).astype(np.uint8)
+        out[..., k] = lut[img[..., k]]
+    return out
