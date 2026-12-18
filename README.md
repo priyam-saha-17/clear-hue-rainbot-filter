@@ -1,4 +1,6 @@
-# Clear Hue: RAINBOT colour filter (SDL Filter Challenge 3.4)
+# Clear Hue: RAINBOT colour filter
+
+Team Clear Hue's entry to **Microscopy Hackathon 3**, Challenge 3.4: SDL Filter Challenge ([challenge repo](https://github.com/souhilsid/SDL-Filter-Challenge), [hackathon site](https://kaliningroup.github.io/mic_hackathon_3/)).
 
 A camera filter for the RAINBOT self-driving lab. It takes a phone photo of the 24-well plate and returns a corrected photo plus the wells it doesn't trust. Leaderboard score: **2.70** (lower is better; raw camera 14.4, starter filter 9.8).
 
