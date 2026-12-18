@@ -1,4 +1,5 @@
-"""RAINBOT filter: plastic-referenced light correction + learned spoiled-well detector."""
+"""Clear Hue RAINBOT filter (v5): spoiled-well detector, plastic-referenced light correction, learned tone correction,
+lightness-weighted colour compression. See README.md."""
 import os
 import cv2
 import numpy as np
@@ -79,7 +80,6 @@ def apply_field(image, coef, c, s):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-SHRINK = 0.78  # keep ~87% of colour differences (the challenge needs 85%)
 PIVOT = np.array([60.0, 0.0, 0.0], np.float32)
 SL_DARK, SL_LIGHT = 0.41, 0.64  # lightness squeeze, from dark (L<=30) to light (L>=80)
 SC = 0.97
@@ -98,7 +98,7 @@ def shrink_lab(img):
 
 def correct(image, info):
     """1) flag spoiled wells, 2) undo the light with a gain + gradient fitted on the white plastic,
-    3) pull colours gently toward neutral so small light errors shrink."""
+    3) fix contrast with the learned tone model, 4) gently compress colours, mostly the lightness of dark ones."""
     flags = find_flags(image, info)
     coef, c, s = plastic_field(image, info)
     out = apply_field(image, coef, c, s)
