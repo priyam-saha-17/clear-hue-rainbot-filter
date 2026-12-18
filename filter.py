@@ -79,13 +79,15 @@ def apply_field(image, coef, c, s):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-SHRINK = 0.78  # keep ~87% of colour differences (the challenge needs 85%)
+SHRINK = 0.78  # unused (see SL, SC)
 PIVOT = np.array([60.0, 0.0, 0.0], np.float32)
+SL = 0.55  # lightness is pulled in more than colour: it carries most of the leftover light error
+SC = 0.90
 
 
 def shrink_lab(img):
     lab = cv2.cvtColor(img.astype(np.float32) / 255.0, cv2.COLOR_RGB2LAB)
-    lab = PIVOT + (lab - PIVOT) * SHRINK
+    lab = PIVOT + (lab - PIVOT) * np.array([SL, SC, SC], np.float32)
     rgb = cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
     return np.clip(rgb * 255 + 0.5, 0, 255).astype(np.uint8)
 
@@ -100,8 +102,8 @@ def correct(image, info):
     return shrink_lab(out), flags
 
 
-_tone = [onnxruntime.InferenceSession(os.path.join(HERE, f"tone{k}.onnx"), _opts, providers=["CPUExecutionProvider"])
-         for k in range(6)]
+_tone = [[onnxruntime.InferenceSession(os.path.join(HERE, f"tone_b{b}_{k}.onnx"), _opts, providers=["CPUExecutionProvider"])
+          for k in range(6)] for b in range(5)]  # 5 bagged models, averaged
 LREF = np.log(np.array([226.0, 222.0, 216.0]) / 255.0)
 
 
@@ -121,7 +123,7 @@ def tone_fix(img, info, coef):
     """Per-channel gain and contrast (gamma about the plastic colour), predicted by a ridge model from the light context."""
     f = light_context(img, info, coef)
     x32 = f.astype(np.float32)[None]
-    ab = np.array([m.run(None, {m.get_inputs()[0].name: x32})[0].ravel()[0] for m in _tone])
+    ab = np.mean([[m.run(None, {m.get_inputs()[0].name: x32})[0].ravel()[0] for m in bag] for bag in _tone], axis=0)
     lref = np.log(np.array(info["plastic"], float) / 255.0)
     x = np.log(np.maximum(np.arange(256), 1) / 255.0)
     out = np.empty_like(img)
