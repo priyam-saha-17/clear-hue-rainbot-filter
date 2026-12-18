@@ -7,12 +7,13 @@ import onnxruntime
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+MODELS = os.path.join(HERE, "models")
 sys.path.insert(0, HERE)
 from wellfeat import features, WELLS  # noqa: E402
 
 _opts = onnxruntime.SessionOptions()
 _opts.intra_op_num_threads = 2
-_flagger = onnxruntime.InferenceSession(os.path.join(HERE, "flags.onnx"), _opts, providers=["CPUExecutionProvider"])
+_flagger = onnxruntime.InferenceSession(os.path.join(MODELS, "flags.onnx"), _opts, providers=["CPUExecutionProvider"])
 FLAG_T = 0.5
 
 
@@ -106,7 +107,7 @@ def correct(image, info):
     return shrink_lab(out), flags
 
 
-_tone = [[onnxruntime.InferenceSession(os.path.join(HERE, f"tone_b{b}_{k}.onnx"), _opts, providers=["CPUExecutionProvider"])
+_tone = [[onnxruntime.InferenceSession(os.path.join(MODELS, f"tone_b{b}_{k}.onnx"), _opts, providers=["CPUExecutionProvider"])
           for k in range(6)] for b in range(5)]  # 5 bagged models, averaged
 LREF = np.log(np.array([226.0, 222.0, 216.0]) / 255.0)
 

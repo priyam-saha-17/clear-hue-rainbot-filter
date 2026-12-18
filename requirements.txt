@@ -1,3 +1,8 @@
+# The filter (what the leaderboard runs)
 numpy
 opencv-python-headless
 onnxruntime
+# Training only
+pillow
+scikit-learn
+skl2onnx
