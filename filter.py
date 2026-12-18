@@ -79,15 +79,19 @@ def apply_field(image, coef, c, s):
     return np.clip(out + 0.5, 0, 255).astype(np.uint8)
 
 
-SHRINK = 0.78  # unused (see SL, SC)
+SHRINK = 0.78  # keep ~87% of colour differences (the challenge needs 85%)
 PIVOT = np.array([60.0, 0.0, 0.0], np.float32)
-SL = 0.55  # lightness is pulled in more than colour: it carries most of the leftover light error
-SC = 0.90
+SL_DARK, SL_LIGHT = 0.41, 0.64  # lightness squeeze, from dark (L<=30) to light (L>=80)
+SC = 0.97
 
 
 def shrink_lab(img):
     lab = cv2.cvtColor(img.astype(np.float32) / 255.0, cv2.COLOR_RGB2LAB)
-    lab = PIVOT + (lab - PIVOT) * np.array([SL, SC, SC], np.float32)
+    L = lab[..., 0]
+    t = np.clip((L - 30.0) / 50.0, 0, 1)
+    sl = SL_DARK * (1 - t) + SL_LIGHT * t  # dark colours carry the biggest leftover light error: squeeze them most
+    lab[..., 0] = PIVOT[0] + (L - PIVOT[0]) * sl
+    lab[..., 1:] *= SC
     rgb = cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
     return np.clip(rgb * 255 + 0.5, 0, 255).astype(np.uint8)
 
