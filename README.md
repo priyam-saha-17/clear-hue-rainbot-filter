@@ -4,6 +4,12 @@ Team Clear Hue's entry to **Microscopy Hackathon 3**, Challenge 3.4: SDL Filter 
 
 A camera filter for the RAINBOT self-driving lab. It takes a phone photo of the 24-well plate and returns a corrected photo plus the wells it doesn't trust. Leaderboard score: **2.70** (lower is better; raw camera 14.4, starter filter 9.8).
 
+## Project summary
+
+The 2-page submission summary explains the problem, the filter's architecture and the results for a general reader: [docs/summary.pdf](docs/summary.pdf) (also as [Markdown](docs/summary.md)).
+
+![Filter architecture](docs/architecture.png)
+
 ## How it works
 
 `correct(image, info)` in [filter/filter.py](filter/filter.py) runs four steps, in under 0.5 s per photo on a CPU.
